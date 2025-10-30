@@ -59,7 +59,7 @@ futures-util.workspace = true
 
 [features]
 icp = ["alloy-transport-icp", "dep:ic-cdk-timers", "dep:ic-cdk"]
-default = ["reqwest"]
+default = ["reqwest", "icp"]
 reqwest = ["dep:url", "dep:reqwest", "alloy-transport-http/reqwest"]
 hyper = ["dep:url", "dep:hyper-util", "alloy-transport-http/hyper"]
 pubsub = ["dep:alloy-pubsub", "dep:alloy-primitives"]

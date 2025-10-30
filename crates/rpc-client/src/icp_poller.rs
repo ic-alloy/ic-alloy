@@ -6,6 +6,7 @@ use ic_cdk_timers::{set_timer_interval, TimerId};
 use serde::Serialize;
 use serde_json::value::RawValue;
 use std::{borrow::Cow, cell::RefCell, marker::PhantomData, rc::Rc, time::Duration};
+use ic_cdk_executor::in_executor_context;
 
 use crate::WeakClient;
 
@@ -128,43 +129,45 @@ where
 
         let poll = {
             move || {
-                ic_cdk::spawn({
-                    let poll_count = poll_count.clone();
-                    let client = client.clone();
-                    let params = params.clone();
-                    let method = method.clone();
-                    let response_handler = response_handler.clone();
+                in_executor_context(|| {
+                    ic_cdk::futures::spawn({
+                        let poll_count = poll_count.clone();
+                        let client = client.clone();
+                        let params = params.clone();
+                        let method = method.clone();
+                        let response_handler = response_handler.clone();
 
-                    async move {
-                        let mut params = ParamsOnce::Typed(params);
-                        let params = match params.get() {
-                            Ok(p) => p,
-                            Err(e) => {
-                                ic_cdk::println!("Failed to get params: {:?}", e);
-                                return;
-                            }
-                        };
+                        async move {
+                            let mut params = ParamsOnce::Typed(params);
+                            let params = match params.get() {
+                                Ok(p) => p,
+                                Err(e) => {
+                                    ic_cdk::println!("Failed to get params: {:?}", e);
+                                    return;
+                                }
+                            };
 
-                        let result = client.request(method, params).await;
+                            let result = client.request(method, params).await;
 
-                        match result {
-                            Ok(response) => {
-                                let mut poll_count = poll_count.borrow_mut();
-                                *poll_count += 1;
+                            match result {
+                                Ok(response) => {
+                                    let mut poll_count = poll_count.borrow_mut();
+                                    *poll_count += 1;
 
-                                let mut handler = response_handler.borrow_mut();
-                                handler(response);
+                                    let mut handler = response_handler.borrow_mut();
+                                    handler(response);
 
-                                if *poll_count >= self.limit {
-                                    // Clear the timer if limit is reached
-                                    if let Some(timer_id) = self.timer_id {
-                                        ic_cdk_timers::clear_timer(timer_id);
+                                    if *poll_count >= self.limit {
+                                        // Clear the timer if limit is reached
+                                        if let Some(timer_id) = self.timer_id {
+                                            ic_cdk_timers::clear_timer(timer_id);
+                                        }
                                     }
                                 }
+                                Err(e) => ic_cdk::println!("Request failed: {:?}", e),
                             }
-                            Err(e) => ic_cdk::println!("Request failed: {:?}", e),
                         }
-                    }
+                    });
                 });
             }
         };

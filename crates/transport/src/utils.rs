@@ -67,6 +67,6 @@ where
     T: Future<Output = ()> + 'static,
 {
     fn spawn_task(self) {
-        ic_cdk::spawn(self);
+        ic_cdk::futures::spawn(self);
     }
 }
