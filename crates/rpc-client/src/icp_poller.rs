@@ -128,49 +128,47 @@ where
 
         let poll = {
             move || {
-                ic_cdk::spawn({
-                    let poll_count = poll_count.clone();
-                    let client = client.clone();
-                    let params = params.clone();
-                    let method = method.clone();
-                    let response_handler = response_handler.clone();
+				let poll_count = poll_count.clone();
+				let client = client.clone();
+				let params = params.clone();
+				let method = method.clone();
+				let response_handler = response_handler.clone();
 
-                    async move {
-                        let mut params = ParamsOnce::Typed(params);
-                        let params = match params.get() {
-                            Ok(p) => p,
-                            Err(e) => {
-                                ic_cdk::println!("Failed to get params: {:?}", e);
-                                return;
-                            }
-                        };
+				async move {
+					let mut params = ParamsOnce::Typed(params);
+					let params = match params.get() {
+						Ok(p) => p,
+						Err(e) => {
+							ic_cdk::println!("Failed to get params: {:?}", e);
+							return;
+						}
+					};
 
-                        let result = client.request(method, params).await;
+					let result = client.request(method, params).await;
 
-                        match result {
-                            Ok(response) => {
-                                let mut poll_count = poll_count.borrow_mut();
-                                *poll_count += 1;
+					match result {
+						Ok(response) => {
+							let mut poll_count = poll_count.borrow_mut();
+							*poll_count += 1;
 
-                                let mut handler = response_handler.borrow_mut();
-                                handler(response);
+							let mut handler = response_handler.borrow_mut();
+							handler(response);
 
-                                if *poll_count >= self.limit {
-                                    // Clear the timer if limit is reached
-                                    if let Some(timer_id) = self.timer_id {
-                                        ic_cdk_timers::clear_timer(timer_id);
-                                    }
-                                }
-                            }
-                            Err(e) => ic_cdk::println!("Request failed: {:?}", e),
-                        }
-                    }
-                });
+							if *poll_count >= self.limit {
+								// Clear the timer if limit is reached
+								if let Some(timer_id) = self.timer_id {
+									ic_cdk_timers::clear_timer(timer_id);
+								}
+							}
+						}
+						Err(e) => ic_cdk::println!("Request failed: {:?}", e),
+					}
+				}
             }
         };
 
         // Initial poll
-        poll();
+        ic_cdk::spawn(poll());
 
         // Subsequent polls
         let id = set_timer_interval(self.poll_interval, poll);
